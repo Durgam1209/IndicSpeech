@@ -6,6 +6,7 @@ import io
 import os
 import subprocess
 import tarfile
+import urllib.request
 from pathlib import Path
 from typing import Any, Iterator
 
@@ -189,16 +190,16 @@ def decode_audio_bytes_or_file(
 
 def iter_indicsuperb_audio_split(
     transcript_tar: str | Path,
-    audio_tar: str | Path,
+    audio_source: str | Path,
     *,
     split: str = "test_unknown",
     language: str = "tamil",
     target_sr: int = 16000,
 ) -> Iterator[dict[str, Any]]:
-    """Stream paired (audio, transcript, speaker_id, gender) from IndicSUPERB tars.
+    """Stream paired (audio, transcript, speaker_id, gender) from a tar OR extracted dir.
 
-    Matches audio archive members by filename stem against the parsed
-    `transcription_n2w.txt` records for `split` (`valid`, `test_known`, `test_unknown`).
+    Matches audio files by filename stem against the parsed `transcription_n2w.txt`
+    records for `split` (`valid`, `test_known`, `test_unknown`).
     """
     all_splits = parse_indicsuperb_transcripts_tar(transcript_tar, language=language)
     canonical = "test_unknown" if split in ("test", "test_unknown") else split
@@ -213,8 +214,30 @@ def iter_indicsuperb_audio_split(
         Path(r["fname"].replace("\\", "/")).stem: r for r in records
     }
     lang_token = f"/{language.lower()}/"
+    src_path = Path(audio_source)
 
-    with tarfile.open(audio_tar, "r:*") as tf:
+    if src_path.is_dir():
+        for file_path in sorted(src_path.rglob("*")):
+            if not file_path.is_file():
+                continue
+            stem = file_path.stem
+            meta = by_stem.get(stem)
+            if meta is None:
+                continue
+            arr, sr = decode_audio_bytes_or_file(
+                file_path, filename_hint=file_path.name, target_sr=target_sr
+            )
+            yield {
+                "fname": meta["fname"],
+                "speaker_id": meta["speaker_id"],
+                "gender": meta["gender"],
+                "text": meta["text"],
+                "split": canonical,
+                "audio": {"array": arr, "sampling_rate": sr},
+            }
+        return
+
+    with tarfile.open(src_path, "r:*") as tf:
         for member in tf:
             if not member.isfile():
                 continue
@@ -240,3 +263,65 @@ def iter_indicsuperb_audio_split(
                 "split": canonical,
                 "audio": {"array": arr, "sampling_rate": sr},
             }
+
+
+def stream_extract_language_from_tar_url(
+    url: str,
+    dest_dir: str | Path,
+    *,
+    language: str = "tamil",
+    timeout_sec: int = 120,
+) -> Path:
+    """Stream an IndicSUPERB audio tar over HTTP and write ONLY `language` files to disk.
+
+    Avoids saving multi-gigabyte 12-language `.tar` files to `/tmp`.
+    """
+    out_root = Path(dest_dir)
+    out_root.mkdir(parents=True, exist_ok=True)
+    lang_token = f"/{language.lower()}/"
+    extracted = 0
+
+    class _ProgressReader:
+        def __init__(self, raw_stream: Any, total_bytes: int | None) -> None:
+            self.raw = raw_stream
+            self.total = total_bytes
+            self.read_bytes = 0
+            self.next_log = 50 * 1024 * 1024
+
+        def read(self, size: int = -1) -> bytes:
+            chunk = self.raw.read(size)
+            self.read_bytes += len(chunk)
+            if self.read_bytes >= self.next_log:
+                mb = self.read_bytes / (1024 * 1024)
+                if self.total:
+                    tot_mb = self.total / (1024 * 1024)
+                    print(f"  streamed {mb:.0f} / {tot_mb:.0f} MB (extracted {extracted} {language} clips)")
+                else:
+                    print(f"  streamed {mb:.0f} MB (extracted {extracted} {language} clips)")
+                self.next_log += 50 * 1024 * 1024
+            return chunk
+
+    req = urllib.request.Request(url, headers={"User-Agent": "IndicSpeech/0.2"})
+    with urllib.request.urlopen(req, timeout=timeout_sec) as resp:
+        cl = resp.headers.get("Content-Length")
+        total = int(cl) if cl and cl.isdigit() else None
+        reader = _ProgressReader(resp, total)
+        with tarfile.open(fileobj=reader, mode="r|*") as tf:
+            for member in tf:
+                if not member.isfile():
+                    continue
+                norm = "/" + member.name.replace("\\", "/").lstrip("./").lower()
+                if lang_token not in norm:
+                    continue
+                f = tf.extractfile(member)
+                if f is None:
+                    continue
+                rel = Path(member.name.replace("\\", "/").lstrip("./"))
+                target = out_root / rel
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with target.open("wb") as out_f:
+                    out_f.write(f.read())
+                extracted += 1
+
+    print(f"Finished {url}: extracted {extracted} {language} files into {out_root}")
+    return out_root

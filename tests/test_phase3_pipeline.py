@@ -174,3 +174,11 @@ def test_decode_wav_and_iter_indicsuperb_audio_split(tmp_path: Path):
     assert items[0]["gender"] == "female"
     assert items[0]["text"] == "தமிழ்"
     assert len(items[0]["audio"]["array"]) == 16000
+
+    # Also verify extracted directory mode
+    ext_dir = tmp_path / "extracted_tamil"
+    ext_dir.mkdir()
+    (ext_dir / "1001-99-f.wav").write_bytes(wav_bytes)
+    items_dir = list(iter_indicsuperb_audio_split(txt_tar, ext_dir, split="test_unknown", language="tamil"))
+    assert len(items_dir) == 1
+    assert items_dir[0]["speaker_id"] == "99"

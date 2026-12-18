@@ -6,6 +6,7 @@ from indicspeech.data.loader import (
     load_kathbath_hf,
     parse_indicsuperb_transcripts_tar,
     resolve_hf_token,
+    stream_extract_language_from_tar_url,
 )
 from indicspeech.data.noise import add_deterministic_noise
 from indicspeech.data.preprocessing import (
@@ -43,5 +44,6 @@ __all__ = [
     "prepare_whisper_sample",
     "resample_to_mono_16k",
     "resolve_hf_token",
+    "stream_extract_language_from_tar_url",
     "write_manifest_jsonl",
 ]
