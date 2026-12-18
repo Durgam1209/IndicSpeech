@@ -1,0 +1,36 @@
+# Python & Virtual Environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+
+# Secrets & Environment
+.env
+
+# Large Data, Audio, & Model Checkpoints (never commit)
+data/raw/
+data/cache/
+data/processed/
+checkpoints/
+*.wav
+*.m4a
+*.mp3
+*.flac
+*.tar
+*.zip
+*.parquet
+*.safetensors
+*.bin
+*.pt
+
+# Hugging Face / Kaggle caches
+.cache/
+hf_cache/
+
+# Logs & OS artifacts
+*.log
+.DS_Store
+Thumbs.db

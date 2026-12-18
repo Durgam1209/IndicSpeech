@@ -1,0 +1,29 @@
+# Base model, processor, and audio/text preprocessing configuration
+model:
+  name_or_path: "openai/whisper-small"
+  language: "tamil"
+  language_code: "ta"
+  task: "transcribe"
+  forced_decoder_ids: null
+  suppress_tokens: []
+
+audio:
+  target_sampling_rate: 16000
+  max_duration_seconds: 30.0
+  min_duration_seconds: 0.3
+  num_mel_bins: 80
+
+text:
+  max_target_tokens: 448
+  unicode_form: "NFC"
+  strip_punctuation: true
+  strip_zero_width: true
+  preserve_geminates: true
+
+data:
+  primary_dataset: "ai4bharat/Kathbath"
+  primary_config: "tamil"
+  indicsuperb_url_base: "https://objectstore.e2enetworks.net/indic-superb/kathbath"
+  oom_eval_dataset: "google/fleurs"
+  oom_eval_config: "ta_in"
+  seed: 42

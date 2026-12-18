@@ -1,0 +1,20 @@
+# E3 Default Full-Model Fine-Tuning Configuration (Kaggle 1x T4 16 GB)
+seed: 42
+
+training:
+  learning_rate: 1.0e-5
+  lr_scheduler_type: "cosine"
+  warmup_ratio: 0.10
+  weight_decay: 0.01
+  num_train_epochs: 3
+  per_device_train_batch_size: 8
+  gradient_accumulation_steps: 4  # effective batch size = 32
+  per_device_eval_batch_size: 16
+  fp16: true
+  bf16: false  # T4 SM 7.5 lacks native BF16 Tensor Cores
+  gradient_checkpointing: true
+  max_grad_norm: 1.0
+  save_total_limit: 1  # Protect /kaggle/working 19.5 GB cap
+  metric_for_best_model: "wer"
+  greater_is_better: false
+  dataloader_num_workers: 2

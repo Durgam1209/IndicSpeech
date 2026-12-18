@@ -1,0 +1,31 @@
+# Unified Evaluation Protocol (E1, E2, E3, E4, E5, E6)
+decoding:
+  language: "tamil"
+  task: "transcribe"
+  num_beams: 1  # primary deterministic greedy decoding
+  max_new_tokens: 225
+
+metrics:
+  primary:
+    - "wer_norm"
+    - "cer_norm"
+  secondary:
+    - "wer_raw"
+    - "cer_raw"
+    - "hallucination_rate"
+    - "rtf"
+  bootstrap_resamples: 1000
+  bootstrap_confidence: 0.95
+  seed: 42
+
+noise_sweep:
+  snr_levels_db: [null, 20, 10, 5, 0]  # null = clean
+  noise_type: "pink_and_white_seeded"
+  seed: 42
+
+stratification:
+  duration_buckets_sec: [0.0, 3.0, 10.0, 30.0]
+  group_columns:
+    - "speaker_familiarity"
+    - "gender"
+    - "acoustic_condition"
